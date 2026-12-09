@@ -21,6 +21,10 @@ class OdfStyles {
     /** For each list style, the number format of each level (1-based), or null for bullets. */
     private val listStyles = HashMap<String, Map<Int, String?>>()
 
+    /** The page size in CSS pixels, from the first page layout: the slide size of a presentation. */
+    var pageSize: Pair<Float, Float>? = null
+        private set
+
     /** Reads `office:styles` or `office:automatic-styles`. */
     fun read(p: XmlPullParser) {
         p.forEachChild { name ->
@@ -29,6 +33,12 @@ class OdfStyles {
                     val family = attr("family") ?: return@forEachChild
                     val styleName = if (name == "default-style") "" else attr("name") ?: return@forEachChild
                     styles["$family/$styleName"] = style(this)
+                }
+                "page-layout" -> forEachChild {
+                    if (it != "page-layout-properties" || pageSize != null) return@forEachChild
+                    val width = lengthPx(attr("page-width"))
+                    val height = lengthPx(attr("page-height"))
+                    if (width != null && height != null && width > 0 && height > 0) pageSize = width to height
                 }
                 "list-style" -> {
                     val styleName = attr("name") ?: return@forEachChild
@@ -67,6 +77,8 @@ class OdfStyles {
 
     companion object {
         private const val MAX_CHAIN = 20
+        /** An explicit "no fill", so a parent style's fill isn't used; it is never a valid colour. */
+        const val NO_FILL = "none"
 
         private fun style(p: XmlPullParser): OdfStyle {
             val parent = p.attr("parent-style-name")
@@ -87,8 +99,12 @@ class OdfStyles {
                         breakAfter = attr("break-after")?.let { it == "page" }
                         Html.color(attr("background-color"))?.let { background = it }
                     }
-                    "table-cell-properties", "graphic-properties", "drawing-page-properties" ->
-                        Html.color(attr("background-color") ?: attr("fill-color"))?.let { background = it }
+                    "table-cell-properties" -> attr("background-color")?.let { background = Html.color(it) ?: NO_FILL }
+                    "graphic-properties", "drawing-page-properties" -> when (attr("fill")) {
+                        null -> {}
+                        "solid" -> background = Html.color(attr("fill-color")) ?: NO_FILL
+                        else -> background = NO_FILL
+                    }
                     "table-column-properties" -> columnWidth = lengthPx(attr("column-width"))
                 }
             }
@@ -153,8 +169,28 @@ val XmlPullParser.odfTag: String
         else -> "?:"
     } + name
 
-/** Turns an OpenDocument text file (`content.xml`) into the body of a page. */
-class OdtConverter(private val styles: OdfStyles, private val media: MediaList) {
+/**
+ * Turns an OpenDocument text file (`content.xml`) into the body of a page. With [slides], it writes
+ * the text of presentation frames instead, keeping every text size because slides have no normal size.
+ */
+class OdtConverter(private val styles: OdfStyles, private val media: MediaList, private val slides: Boolean = false) {
+    /** The text style of the frame being written, under the paragraph styles. */
+    private var frameBase = RunStyle()
+
+    /** Writes the paragraphs, lists and tables inside the current element, such as a text box, with [base] as text style. */
+    fun textBlocks(p: XmlPullParser, out: HtmlOut, base: RunStyle) {
+        frameBase = base
+        p.forEachChild { block(this, out, boxed = false) }
+        out.closeLists()
+        frameBase = RunStyle()
+    }
+
+    /** Writes one paragraph, list or table, with [base] as text style; other elements are skipped. */
+    fun textBlock(p: XmlPullParser, out: HtmlOut, base: RunStyle) {
+        frameBase = base
+        block(p, out, boxed = false)
+        frameBase = RunStyle()
+    }
     private class ListPosition(val key: String, val level: Int, val format: String?)
 
     /** The body HTML. A very large document is cut short with [truncatedNote] at the end. */
@@ -224,7 +260,7 @@ class OdtConverter(private val styles: OdfStyles, private val media: MediaList) 
         val align = styles.get("paragraph", styleName) { it.align }
         val breakBefore = styles.get("paragraph", styleName) { it.breakBefore } ?: false
         val breakAfter = styles.get("paragraph", styleName) { it.breakAfter } ?: false
-        val base = normalize(styles.run("paragraph", styleName))
+        val base = normalize(frameBase + styles.run("paragraph", styleName))
         val listItem = list != null && level == 0 && !boxed
         if (listItem) {
             if (breakBefore) out.pageBreak()
@@ -339,7 +375,7 @@ class OdtConverter(private val styles: OdfStyles, private val media: MediaList) 
 
     /** Leaves out the text size where it is the document's normal size, which the page already uses. */
     private fun normalize(style: RunStyle): RunStyle =
-        if (style.sizePt != null && style.sizePt == styles.defaultSizePt) style.copy(sizePt = null) else style
+        if (!slides && style.sizePt != null && style.sizePt == styles.defaultSizePt) style.copy(sizePt = null) else style
 
     private companion object {
         const val CONTENT = "content.xml"

@@ -27,11 +27,11 @@ object Html {
         return if (hexColor.matches(v)) "#" + v.removePrefix("#").uppercase(Locale.ROOT) else null
     }
 
-    /** A number for CSS, clamped to [min]..[max], or null if it isn't a number. */
+    /** A number for CSS, clamped to [min]..[max] and rounded to 2 decimals, or null if it isn't a number. */
     fun number(value: Float?, min: Float, max: Float): String? {
         if (value == null || value.isNaN()) return null
-        val clamped = value.coerceIn(min, max)
-        return if (clamped == clamped.toInt().toFloat()) clamped.toInt().toString() else String.format(Locale.ROOT, "%.2f", clamped)
+        val rounded = Math.round(value.coerceIn(min, max) * 100.0) / 100.0
+        return if (rounded == Math.floor(rounded)) rounded.toLong().toString() else String.format(Locale.ROOT, "%.2f", rounded).trimEnd('0')
     }
 }
 
@@ -67,13 +67,18 @@ data class RunStyle(
         hidden = over.hidden ?: hidden,
     )
 
-    fun css(): String {
+    /** The CSS for this style. With [vwPerPt], text sizes scale with the screen width (for slides). */
+    fun css(vwPerPt: Float? = null): String {
         val css = StringBuilder()
         bold?.let { css.append(if (it) "font-weight:bold;" else "font-weight:normal;") }
         italic?.let { css.append(if (it) "font-style:italic;" else "font-style:normal;") }
         val lines = listOfNotNull("underline".takeIf { underline == true }, "line-through".takeIf { strike == true })
         if (lines.isNotEmpty()) css.append("text-decoration:").append(lines.joinToString(" ")).append(';')
-        Html.number(sizePt, MIN_PT, MAX_PT)?.let { css.append("font-size:").append(it).append("pt;") }
+        if (vwPerPt != null) {
+            Html.number(sizePt?.let { it * vwPerPt }, 0.1f, 50f)?.let { css.append("font-size:").append(it).append("vw;") }
+        } else {
+            Html.number(sizePt, MIN_PT, MAX_PT)?.let { css.append("font-size:").append(it).append("pt;") }
+        }
         Html.color(color)?.let { css.append("color:").append(it).append(';') }
         Html.color(background)?.let { css.append("background-color:").append(it).append(';') }
         if (superscript == true) css.append("vertical-align:super;font-size:smaller;")
@@ -147,8 +152,11 @@ class HtmlOut private constructor(private val budget: IntArray) {
 
     private class OpenParagraph(val tag: String, val start: Int)
 
+    /** Text sizes in `vw` instead of points, for slides that scale with the screen. */
+    var vwPerPt: Float? = null
+
     /** A separate output, for example for a table cell, sharing this one's size limit. */
-    fun child() = HtmlOut(budget)
+    fun child() = HtmlOut(budget).also { it.vwPerPt = vwPerPt }
 
     fun raw(html: String) {
         out.append(html)
@@ -165,7 +173,7 @@ class HtmlOut private constructor(private val budget: IntArray) {
 
     fun text(text: String, style: RunStyle) {
         if (text.isEmpty() || style.hidden == true) return
-        val css = style.css()
+        val css = style.css(vwPerPt)
         if (css.isEmpty()) raw(Html.escape(text)) else raw("<span style=\"$css\">${Html.escape(text)}</span>")
     }
 

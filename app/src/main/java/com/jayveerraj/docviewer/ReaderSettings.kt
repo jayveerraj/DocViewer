@@ -33,6 +33,7 @@ fun viewerCss(settings: ReaderSettings, kind: DocKind, topPadding: Int, bottomPa
         return """
             html, body { background-color: $background !important; }
             body { margin: 0 !important; padding: ${topPadding}px 0 ${bottomPadding}px 0 !important; }
+            .sn { scroll-margin-top: ${topPadding}px; }
         """.trimIndent()
     }
     val colors = if (theme == ReaderTheme.Light) "" else """

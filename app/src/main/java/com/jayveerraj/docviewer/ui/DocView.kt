@@ -18,8 +18,11 @@ import com.jayveerraj.docviewer.MediaList
 import java.io.ByteArrayInputStream
 import kotlin.math.roundToInt
 
-/** Where to go in the document. Each request is a new object, so asking for the same place twice still goes there. */
-class DocLocation(val page: Int, val fraction: Float)
+/**
+ * Where to go in the document: a scroll [fraction] of a page, or the place in it named [fragment].
+ * Each request is a new object, so asking for the same place twice still goes there.
+ */
+class DocLocation(val page: Int, val fraction: Float, val fragment: String? = null)
 
 /**
  * Shows one generated page at a time. The page and its pictures are served on a made-up https
@@ -30,6 +33,8 @@ class DocLocation(val page: Int, val fraction: Float)
 class DocView(context: Context, private val file: DocFile, private val content: DocContent) : WebView(context) {
     var onTap: () -> Unit = {}
     var onPosition: (page: Int, fraction: Float) -> Unit = { _, _ -> }
+    /** How far down the page the middle of the screen is (0 to 1), to tell which slide is shown. */
+    var onCenter: (Float) -> Unit = {}
 
     @Volatile
     private var css: String? = null
@@ -108,9 +113,15 @@ class DocView(context: Context, private val file: DocFile, private val content: 
     fun show(location: DocLocation) {
         if (location === shown || location.page !in content.pages.indices) return
         shown = location
-        page = location.page
         restoreFraction = null
         removeCallbacks(restoreStep)
+        if (location.fragment != null && location.page == page) {
+            // A jump inside the page that is already shown.
+            pendingFraction = null
+            loadUrl(pageUrl(page) + "#" + Uri.encode(location.fragment))
+            return
+        }
+        page = location.page
         pendingFraction = location.fraction
         onPosition(page, location.fraction)
         loadUrl(pageUrl(page))
@@ -135,7 +146,10 @@ class DocView(context: Context, private val file: DocFile, private val content: 
     }
 
     private fun reportPosition() {
-        if (page >= 0) onPosition(page, currentFraction())
+        if (page < 0) return
+        onPosition(page, currentFraction())
+        val total = computeVerticalScrollRange()
+        if (total > 0) onCenter(((scrollY + height / 2f) / total).coerceIn(0f, 1f))
     }
 
     private fun restore(fraction: Float) {

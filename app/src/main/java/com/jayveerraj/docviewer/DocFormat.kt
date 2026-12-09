@@ -11,8 +11,8 @@ enum class DocFormat(val kind: DocKind, val mimeType: String) {
     Odp(DocKind.Presentation, "application/vnd.oasis.opendocument.presentation");
 
     companion object {
-        /** The formats the app can show so far. */
-        val SUPPORTED = listOf(Docx, Xlsx, Odt, Ods)
+        /** The formats the app can show. */
+        val SUPPORTED = listOf(Docx, Xlsx, Pptx, Odt, Ods, Odp)
 
         /** The MIME types offered in the file picker; the same list is in the manifest's intent filters. */
         val MIME_TYPES = SUPPORTED.map { it.mimeType }.toTypedArray()

@@ -10,6 +10,11 @@
     <string name="recent_position">%1$s · %2$d%%</string>
     <string name="recent_sheet">%1$s · Sheet %2$d</string>
     <string name="sheet_n">Sheet %1$d</string>
+    <string name="slide_counter">Slide %1$d / %2$d</string>
+    <string name="go_to_slide">Go to slide</string>
+    <string name="slide_range">Slide (1–%1$d)</string>
+    <string name="go">Go</string>
+    <string name="cancel">Cancel</string>
     <string name="remove">Remove</string>
     <string name="clear_recent">Clear recent files</string>
     <string name="more">More</string>
@@ -23,7 +28,7 @@
     <string name="theme_dark">Dark</string>
     <string name="error_old_or_protected">This file is an old Office format or password protected and can\'t be opened.</string>
     <string name="error_damaged">This file can\'t be opened. It may be damaged.</string>
-    <string name="error_unsupported">This file isn\'t a supported document. Only DOCX, XLSX, ODT and ODS files can be opened.</string>
+    <string name="error_unsupported">This file isn\'t a supported document. Only DOCX, XLSX, PPTX, ODT, ODS and ODP files can be opened.</string>
     <string name="error_not_found">The file can\'t be found. It may have been moved or deleted.</string>
     <string name="error_too_large">This file is too large to show on this phone.</string>
 </resources>

@@ -3,8 +3,11 @@ package com.jayveerraj.docviewer
 /** One page of generated HTML: the whole text document, one sheet, or all slides. [build] makes the HTML. */
 class DocPage(val name: String, val build: () -> String)
 
-/** A document converted to HTML, with the zip paths of the pictures it shows (`https://doc.local/media/<n>`). */
-class DocContent(val kind: DocKind, val pages: List<DocPage>, val media: List<String>) {
+/**
+ * A document converted to HTML, with the zip paths of the pictures it shows (`https://doc.local/media/<n>`).
+ * [slides] is the number of slides of a presentation, which are all on one page.
+ */
+class DocContent(val kind: DocKind, val pages: List<DocPage>, val media: List<String>, val slides: Int = 0) {
     private var cachedPage = -1
     private var cachedHtml: String? = null
 

@@ -99,8 +99,14 @@ class XlsxStyles(private val cells: List<CellStyle>, private val numberFormats: 
         }
 
         /** Applies an Office tint (-1 darker to 1 lighter) to a `#RRGGBB` colour, through its HSL lightness. */
-        fun tint(color: String, tint: Double): String {
-            if (tint == 0.0) return color
+        fun tint(color: String, tint: Double): String = when {
+            tint == 0.0 -> color
+            tint < 0 -> lum(color, 1 + tint, 0.0)
+            else -> lum(color, 1 - tint, tint)
+        }
+
+        /** Changes the HSL lightness of a `#RRGGBB` colour to `lightness * mod + off` (Office's lumMod and lumOff). */
+        fun lum(color: String, mod: Double, off: Double): String {
             val rgb = color.removePrefix("#").toInt(16)
             val r = (rgb shr 16 and 0xFF) / 255.0
             val g = (rgb shr 8 and 0xFF) / 255.0
@@ -116,7 +122,7 @@ class XlsxStyles(private val cells: List<CellStyle>, private val numberFormats: 
                 max == g -> (b - r) / d + 2
                 else -> (r - g) / d + 4
             } * 60
-            l = if (tint < 0) l * (1 + tint) else l * (1 - tint) + tint
+            l = (l * mod + off).coerceIn(0.0, 1.0)
             val c = (1 - Math.abs(2 * l - 1)) * s
             val x = c * (1 - Math.abs((h / 60).mod(2.0) - 1))
             val m = l - c / 2

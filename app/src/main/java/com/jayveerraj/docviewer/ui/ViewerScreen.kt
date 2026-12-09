@@ -8,6 +8,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -50,6 +55,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -78,6 +85,10 @@ fun ViewerScreen(
     var percent by remember { mutableIntStateOf((document.startFraction * 100).roundToInt()) }
     var barsVisible by remember { mutableStateOf(true) }
     var menuOpen by remember { mutableStateOf(false) }
+    val slides = document.content.slides
+    val isPresentation = document.content.kind == DocKind.Presentation && slides > 0
+    var slide by remember { mutableIntStateOf((document.startFraction * slides).toInt().coerceIn(0, maxOf(slides - 1, 0)) + 1) }
+    var goToOpen by remember { mutableStateOf(false) }
     HideSystemBars(hidden = !barsVisible)
 
     val insets = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
@@ -96,6 +107,7 @@ fun ViewerScreen(
                     percent = (position * 100).roundToInt()
                     onPositionChange(page, position)
                 }
+                view.onCenter = { center -> if (isPresentation) slide = (center * slides).toInt().coerceIn(0, slides - 1) + 1 }
                 view.setStyle(css, settings.textZoom, background.toArgb())
                 view.show(location)
             },
@@ -120,6 +132,7 @@ fun ViewerScreen(
                         settings = settings,
                         onSettingsChange = onSettingsChange,
                         onDismiss = { menuOpen = false },
+                        onGoToSlide = if (isPresentation) ({ goToOpen = true }) else null,
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -168,14 +181,55 @@ fun ViewerScreen(
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 ) {
                     Text(
-                        stringResource(R.string.percent, percent),
+                        if (isPresentation) stringResource(R.string.slide_counter, slide, slides) else stringResource(R.string.percent, percent),
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .clickable(enabled = isPresentation) { goToOpen = true }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
         }
     }
+
+    if (goToOpen) {
+        GoToSlideDialog(
+            current = slide,
+            total = slides,
+            onGo = { number ->
+                goToOpen = false
+                location = DocLocation(0, 0f, "s$number")
+            },
+            onDismiss = { goToOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun GoToSlideDialog(current: Int, total: Int, onGo: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(current.toString()) }
+    val number = text.trim().toIntOrNull()?.takeIf { it in 1..total }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.go_to_slide)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { value -> text = value.filter { it.isDigit() }.take(6) },
+                label = { Text(stringResource(R.string.slide_range, total)) },
+                singleLine = true,
+                isError = number == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { number?.let(onGo) }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { number?.let(onGo) }, enabled = number != null) { Text(stringResource(R.string.go)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -184,8 +238,19 @@ private fun SettingsMenu(
     settings: ReaderSettings,
     onSettingsChange: (ReaderSettings) -> Unit,
     onDismiss: () -> Unit,
+    onGoToSlide: (() -> Unit)?,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onGoToSlide != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.go_to_slide)) },
+                onClick = {
+                    onDismiss()
+                    onGoToSlide()
+                },
+            )
+            HorizontalDivider()
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
             TextButton(
                 onClick = { onSettingsChange(settings.smaller()) },

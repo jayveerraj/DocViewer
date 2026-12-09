@@ -35,6 +35,14 @@ fun XmlPullParser.attr(name: String): String? {
     return null
 }
 
+/** The `r:id` relationship id; unlike [attr], it skips a plain `id` attribute without a namespace. */
+fun XmlPullParser.relId(): String? {
+    for (i in 0 until attributeCount) {
+        if (getAttributeName(i) == "id" && !getAttributeNamespace(i).isNullOrEmpty()) return getAttributeValue(i)
+    }
+    return null
+}
+
 /** Word's on/off values: a missing `val` means on. */
 fun XmlPullParser.onOff(): Boolean = when (attr("val")) {
     "0", "false", "off", "none" -> false

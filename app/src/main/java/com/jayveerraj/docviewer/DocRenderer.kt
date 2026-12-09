@@ -6,12 +6,18 @@ import org.xmlpull.v1.XmlPullParser
 object DocRenderer {
     private const val TRUNCATED = "This document is too long to show in full. Showing the first part."
     private const val SHEET_DAMAGED = "This sheet can't be shown. It may be damaged."
+    private const val SLIDE_DAMAGED = "This slide can't be shown"
+    // 28 × 15.75 cm, LibreOffice's 16:9 slide.
+    private const val DEFAULT_SLIDE_WIDTH_PX = 28f * 96f / 2.54f
+    private const val DEFAULT_SLIDE_HEIGHT_PX = 15.75f * 96f / 2.54f
 
     fun render(file: DocFile): DocContent = when (file.format) {
         DocFormat.Docx -> docx(file)
         DocFormat.Odt -> odt(file)
         DocFormat.Xlsx -> xlsx(file)
         DocFormat.Ods -> ods(file)
+        DocFormat.Pptx -> pptx(file)
+        DocFormat.Odp -> odp(file)
         else -> throw DocOpenException(DocOpenException.Reason.Unsupported)
     }
 
@@ -85,6 +91,91 @@ object DocRenderer {
             SheetHtml.notePage("This sheet is too large to show on this phone.")
         } catch (e: Exception) {
             SheetHtml.notePage(SHEET_DAMAGED)
+        }
+    }
+
+    private fun pptx(file: DocFile): DocContent {
+        val (main, rels) = mainPart(file, "ppt/presentation.xml")
+        val presentation = file.parse(main) { Pptx.presentation(it) } ?: throw DocOpenException(DocOpenException.Reason.Damaged)
+        val theme = rels.part("/theme")?.let { path -> optional { file.parse(path) { XlsxStyles.theme(it) } } }.orEmpty()
+        val slidePaths = presentation.slideIds.mapNotNull { rels[it]?.target }
+        if (slidePaths.isEmpty()) throw DocOpenException(DocOpenException.Reason.Damaged)
+        val media = MediaList(file::exists)
+        val layouts = HashMap<String, PptxLayout?>()
+        val masters = HashMap<String, String?>()
+        fun relsOf(path: String) = optional { file.parse(Relationships.pathFor(path)) { Relationships.parse(it, path) } }.orEmpty()
+        fun layout(path: String?): PptxLayout? = path?.let {
+            if (it !in layouts) layouts[it] = optional { file.parse(it) { parser -> Pptx.layout(parser, theme) } }
+            layouts[it]
+        }
+
+        val out = HtmlOut()
+        out.vwPerPt = Pptx.vwPerPt(presentation.width)
+        var shown = 0
+        try {
+            for (path in slidePaths) {
+                val slideRels = relsOf(path)
+                val layoutPath = slideRels.part("/slideLayout")
+                val masterPath = layoutPath?.let { lp -> masters.getOrPut(lp) { relsOf(lp).part("/slideMaster") } }
+                val layout = layout(layoutPath)
+                val master = layout(masterPath)
+                val slide = Pptx.Slide(presentation.width, presentation.height, theme, slideRels, media) { type, index ->
+                    layout?.byIndex(index) ?: layout?.byType(type) ?: master?.byType(type)
+                }
+                val boxes = out.child()
+                val error = try {
+                    file.parse(path) { slide.convert(it, boxes) }
+                    null
+                } catch (e: OutputFull) {
+                    throw e
+                } catch (e: Exception) {
+                    e
+                }
+                val content = if (error == null) boxes.toString() else SlideHtml.placeholder("left:0;top:0;width:100%;height:100%;", SLIDE_DAMAGED)
+                val background = slide.background ?: layout?.background ?: master?.background
+                shown++
+                out.addChild(SlideHtml.slide(shown, presentation.width / presentation.height, background, content))
+            }
+        } catch (e: OutputFull) {
+            out.addChild(SlideHtml.truncatedNote(shown))
+        }
+        val body = out.toString()
+        val vwPerPt = Pptx.vwPerPt(presentation.width)
+        return DocContent(DocKind.Presentation, listOf(DocPage("") { SlideHtml.page(body, vwPerPt) }), media.all, shown)
+    }
+
+    private fun odp(file: DocFile): DocContent {
+        val styles = OdfStyles()
+        val masters = HashMap<String, String?>()
+        optional { file.parse("styles.xml") { readPresentationStyles(it, styles, masters) } }
+        val (width, height) = styles.pageSize ?: (DEFAULT_SLIDE_WIDTH_PX to DEFAULT_SLIDE_HEIGHT_PX)
+        val media = MediaList(file::exists)
+        val out = HtmlOut()
+        out.vwPerPt = OdpConverter.vwPerPt(width)
+        val converter = OdpConverter(styles, media, width, height, masters)
+        try {
+            file.parse("content.xml") { converter.convert(it, out) } ?: throw DocOpenException(DocOpenException.Reason.Damaged)
+        } catch (e: OutputFull) {
+            out.addChild(SlideHtml.truncatedNote(converter.slides))
+        }
+        if (converter.slides == 0) throw DocOpenException(DocOpenException.Reason.Damaged)
+        val body = out.toString()
+        val vwPerPt = OdpConverter.vwPerPt(width)
+        return DocContent(DocKind.Presentation, listOf(DocPage("") { SlideHtml.page(body, vwPerPt) }), media.all, converter.slides)
+    }
+
+    /** Reads the common styles, the automatic ones (page layout and master backgrounds) and each master page's style. */
+    private fun readPresentationStyles(parser: XmlPullParser, styles: OdfStyles, masters: MutableMap<String, String?>) {
+        if (!parser.toRoot()) return
+        parser.forEachChild {
+            when (odfTag) {
+                "office:styles", "office:automatic-styles" -> styles.read(this)
+                "office:master-styles" -> forEachChild {
+                    if (odfTag == "style:master-page") {
+                        getAttributeValue(OdpConverter.STYLE, "name")?.let { name -> masters[name] = getAttributeValue(OdpConverter.DRAW, "style-name") }
+                    }
+                }
+            }
         }
     }
 

@@ -5,10 +5,10 @@ A simple office document viewer for Android. It only shows documents; it never e
 ## Features
 
 - Opens documents from the phone with the **Open document** button, or from other apps with **Open with** or **Share**
-- Documents scroll from top to bottom, with pinch zoom; spreadsheets show one sheet at a time, with sheet tabs at the bottom
+- Documents scroll from top to bottom, with pinch zoom; spreadsheets show one sheet at a time, with sheet tabs at the bottom; presentations show all slides one below the other, each as wide as the screen
 - Tap the page to hide the bars and read full screen
-- The position is shown at the bottom: a percentage for documents, the sheet tabs for spreadsheets
-- Text size (A− / A+) and Light, Sepia and Dark themes, remembered between sessions. Spreadsheets keep their own colours; only the background around them follows the theme
+- The position is shown at the bottom: a percentage for documents, the sheet tabs for spreadsheets, and "Slide n / total" for presentations (tap it, or use **Go to slide** in the menu, to jump to a slide)
+- Text size (A− / A+) and Light, Sepia and Dark themes, remembered between sessions. Spreadsheets and slides keep their own colours; only the background around them follows the theme
 - Links to headings and bookmarks inside the document work; links to websites do nothing
 - Recent files with their type and position (or sheet), each reopening where you left off
 
@@ -16,6 +16,7 @@ A simple office document viewer for Android. It only shows documents; it never e
 
 - **DOCX** (Word) and **ODT** (OpenDocument text): paragraphs and headings; bold, italic, underline, strikethrough, text size, colour, highlight and alignment; bulleted and numbered lists; tables with merged cells; pictures (PNG, JPEG, GIF, WebP, BMP and SVG); page breaks shown as a thin line
 - **XLSX** (Excel) and **ODS** (OpenDocument spreadsheet): one sheet at a time, with a header row of column letters and a column of row numbers that stay in place while scrolling; merged cells; bold, italic, text colour, fill colour, alignment and column widths. Numbers, dates and percentages are shown with the file's number formats (built-in and simple custom ones), and formulas show their saved results; they are never calculated
+- **PPTX** (PowerPoint) and **ODP** (OpenDocument presentation): text boxes and pictures in their places on each slide, with the same text formatting as documents, bullets and numbering; tables; solid slide backgrounds; a slide number above each slide
 
 The format is detected from what is inside the file, not from its name.
 
@@ -34,7 +35,8 @@ No ads, no analytics, no tracking and no logging.
 
 ## Limitations
 
-- Presentations (PPTX, ODP) aren't supported yet.
+- In presentations, charts, SmartArt, groups and embedded objects are shown as a grey box with a label. Shapes other than rectangles aren't drawn (their text is shown), and gradient or picture backgrounds, animations, transitions, speaker notes, theme fonts and text sizes set only in the slide master aren't used. Text that doesn't fit its box may overlap.
+- Only the first part of a very large presentation is shown, with a note at the end.
 - Old binary Office files (.doc, .xls, .ppt) and password-protected files can't be opened.
 - Macros never run, and comments, tracked changes, headers, footers and footnotes aren't shown.
 - Charts, SmartArt, equations, shapes, embedded objects and EMF/WMF pictures are shown as a grey box with a label.

@@ -326,6 +326,115 @@ class OdsConverterTest {
     }
 }
 
+class SlidesTest {
+    @Test
+    fun emuPositionsBecomePercentOfTheSlide() {
+        val slide = 12_192_000f to 6_858_000f
+        assertEquals(
+            "left:10%;top:10%;width:50%;height:50%;",
+            SlideRect(1_219_200f, 685_800f, 6_096_000f, 3_429_000f).css(slide.first, slide.second),
+        )
+        assertEquals(
+            "left:-5%;top:33.33%;width:100%;height:12.5%;transform:rotate(90deg);",
+            SlideRect(-609_600f, 2_286_000f, 12_192_000f, 857_250f, rotation = 90f).css(slide.first, slide.second),
+        )
+        assertEquals(90f, Pptx.xfrm(parser("""<a:xfrm xmlns:a="a" rot="5400000"><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm>"""))!!.rotation)
+    }
+
+    @Test
+    fun pptxSlideShapes() {
+        val xml = """
+            <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <p:cSld>
+                <p:bg><p:bgPr><a:solidFill><a:srgbClr val="112233"/></a:solidFill></p:bgPr></p:bg>
+                <p:spTree>
+                  <p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/>
+                    <p:txBody><a:bodyPr anchor="ctr"/><a:p><a:r><a:rPr lang="en" b="1"/><a:t>Hello</a:t></a:r></a:p></p:txBody></p:sp>
+                  <p:sp><p:nvSpPr><p:cNvPr id="3" name="Box"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                    <p:spPr><a:xfrm><a:off x="0" y="3429000"/><a:ext cx="6096000" cy="1714500"/></a:xfrm></p:spPr>
+                    <p:txBody><a:bodyPr/><a:p><a:pPr algn="r"><a:buChar char="x"/></a:pPr><a:r><a:rPr sz="2400"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:rPr><a:t>A &lt;b&gt;</a:t></a:r></a:p></p:txBody></p:sp>
+                  <p:sp><p:nvSpPr><p:cNvPr id="6" name="Empty"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1" cy="1"/></a:xfrm></p:spPr></p:sp>
+                  <p:pic><p:nvPicPr><p:cNvPr id="4" name="Pic" descr="Logo"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/></p:blipFill>
+                    <p:spPr><a:xfrm><a:off x="6096000" y="0"/><a:ext cx="6096000" cy="3429000"/></a:xfrm></p:spPr></p:pic>
+                  <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="Chart"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+                    <p:xfrm><a:off x="0" y="0"/><a:ext cx="1219200" cy="685800"/></p:xfrm>
+                    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="c" r:id="rId3"/></a:graphicData></a:graphic></p:graphicFrame>
+                </p:spTree>
+              </p:cSld>
+            </p:sld>
+        """
+        val theme = listOf("#000000", "#FFFFFF", "#44546A", "#E7E6E6", "#4472C4")
+        val rels = mapOf("rId2" to Relationship("image", "ppt/media/image1.png", external = false))
+        val slide = Pptx.Slide(12_192_000f, 6_858_000f, theme, rels, MediaList { true }) { type, _ ->
+            if (type == "title") SlideRect(0f, 0f, 12_192_000f, 1_371_600f) else null
+        }
+        val out = HtmlOut().apply { vwPerPt = Pptx.vwPerPt(12_192_000f) }
+        slide.convert(parser(xml), out)
+        val html = out.toString()
+        assertEquals("#112233", slide.background)
+        assertTrue(
+            "<div class=\"box\" style=\"left:0%;top:0%;width:100%;height:20%;\"><div class=\"tx\" style=\"justify-content:center\">" +
+                "<p><span style=\"font-weight:bold;font-size:4.17vw;\">Hello</span></p></div></div>" in html,
+        )
+        assertTrue(
+            "<div class=\"box\" style=\"left:0%;top:50%;width:50%;height:25%;\"><div class=\"tx\" style=\"justify-content:flex-start\">" +
+                "<p style=\"text-align:right;\"><span style=\"font-size:1.88vw;\">•\u00A0</span>" +
+                "<span style=\"font-size:2.5vw;color:#4472C4;\">A &lt;b&gt;</span></p></div></div>" in html,
+        )
+        assertTrue("<img class=\"box\" style=\"left:50%;top:0%;width:50%;height:50%;\" src=\"https://doc.local/media/0\" alt=\"Logo\">" in html)
+        assertTrue("<div class=\"box\" style=\"left:0%;top:0%;width:10%;height:10%;\"><div class=\"ph\">Chart</div></div>" in html)
+        assertEquals(4, Regex("class=\"box\"").findAll(html).count())
+    }
+
+    @Test
+    fun odpFramesShapesAndBackgrounds() {
+        val xml = """
+            <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+                xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+                xmlns:xlink="http://www.w3.org/1999/xlink">
+              <office:automatic-styles>
+                <style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties draw:fill="solid" draw:fill-color="#ffeedd"/></style:style>
+                <style:style style:name="base" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#729fcf"/></style:style>
+                <style:style style:name="gr1" style:family="graphic" style:parent-style-name="base"><style:graphic-properties draw:fill="none"/></style:style>
+                <style:style style:name="gr2" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#00ff00"/></style:style>
+                <style:style style:name="pr1" style:family="presentation"><style:text-properties fo:font-size="44pt"/></style:style>
+              </office:automatic-styles>
+              <office:body><office:presentation>
+                <draw:page draw:name="page1" draw:style-name="dp1">
+                  <draw:frame presentation:style-name="pr1" draw:style-name="gr1" svg:x="2.8cm" svg:y="1.575cm" svg:width="14cm" svg:height="3.15cm" presentation:class="title">
+                    <draw:text-box><text:p>Title</text:p></draw:text-box>
+                  </draw:frame>
+                  <draw:frame presentation:class="outline" presentation:placeholder="true" svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm"><draw:text-box/></draw:frame>
+                  <draw:frame svg:x="14cm" svg:y="7.875cm" svg:width="14cm" svg:height="7.875cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame>
+                  <draw:custom-shape draw:style-name="gr2" svg:x="0cm" svg:y="7.875cm" svg:width="7cm" svg:height="3.9375cm">
+                    <text:p>Box</text:p><draw:enhanced-geometry draw:type="rectangle"/>
+                  </draw:custom-shape>
+                </draw:page>
+                <draw:page draw:name="page2"/>
+              </office:presentation></office:body>
+            </office:document-content>
+        """
+        val width = 28f * 96f / 2.54f
+        val converter = OdpConverter(OdfStyles(), MediaList { true }, width, 15.75f * 96f / 2.54f, emptyMap())
+        val out = HtmlOut().apply { vwPerPt = OdpConverter.vwPerPt(width) }
+        converter.convert(parser(xml), out)
+        val html = out.toString()
+        assertEquals(2, converter.slides)
+        assertTrue("<p class=\"sn\" id=\"s1\">1</p><div class=\"slide\" style=\"padding-top:56.25%;background-color:#FFEEDD\">" in html)
+        assertTrue("<p class=\"sn\" id=\"s2\">2</p><div class=\"slide\" style=\"padding-top:56.25%\"></div>" in html)
+        assertTrue(
+            "<div class=\"box\" style=\"left:10%;top:10%;width:50%;height:20%;\"><div class=\"tx\" style=\"justify-content:flex-start\">" +
+                "<p><span style=\"font-size:5.54vw;\">Title</span></p></div></div>" in html,
+        )
+        assertTrue("<img class=\"box\" style=\"left:50%;top:50%;width:50%;height:50%;\" src=\"https://doc.local/media/0\" alt=\"\">" in html)
+        assertTrue("style=\"left:0%;top:50%;width:25%;height:25%;background-color:#00FF00;\"><div class=\"tx\" style=\"justify-content:center\">" in html)
+        assertEquals(3, Regex("class=\"box\"").findAll(html).count())
+    }
+}
+
 class HtmlTest {
     @Test
     fun textIsEscaped() {
@@ -348,7 +457,8 @@ class HtmlTest {
     fun sizesAreClamped() {
         assertEquals("font-size:96pt;", RunStyle(sizePt = 5000f).css())
         assertEquals("4", Html.number(-3f, 4f, 96f))
-        assertEquals("12.50", Html.number(12.5f, 4f, 96f))
+        assertEquals("12.5", Html.number(12.5f, 4f, 96f))
+        assertEquals("20", Html.number(20.0000003f, 0f, 100f))
         assertNull(Html.number(Float.NaN, 4f, 96f))
     }
 }
