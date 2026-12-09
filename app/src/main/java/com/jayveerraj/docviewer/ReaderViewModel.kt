@@ -61,14 +61,14 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 cleanup.join()
                 val file = DocFile.open(app, uri)
+                val saved = recents.firstOrNull { it.uri == uri.toString() }
                 val content = try {
-                    render(file)
+                    render(file, saved?.sheet ?: 0)
                 } catch (e: Exception) {
                     file.close()
                     if (e is CancellationException) throw e
                     throw e as? DocOpenException ?: DocOpenException(DocOpenException.Reason.Damaged, e)
                 }
-                val saved = recents.firstOrNull { it.uri == uri.toString() }
                 currentPage = saved?.sheet?.takeIf { it in content.pages.indices } ?: 0
                 currentFraction = saved?.fraction ?: 0f
                 document = OpenDoc(uri, file, content, displayName(uri), currentPage, currentFraction, external, remembered)
@@ -91,10 +91,13 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Builds the pages away from the main thread; a file too large for memory gets a clear message. */
-    private suspend fun render(file: DocFile): DocContent = withContext(Dispatchers.Default) {
+    /**
+     * Builds the pages away from the main thread, including the page shown first, so a broken file is
+     * reported here. A file too large for memory gets a clear message.
+     */
+    private suspend fun render(file: DocFile, page: Int): DocContent = withContext(Dispatchers.Default) {
         try {
-            DocRenderer.render(file)
+            DocRenderer.render(file).also { content -> content.html(if (page in content.pages.indices) page else 0) }
         } catch (e: OutOfMemoryError) {
             throw DocOpenException(DocOpenException.Reason.TooLarge, e)
         }

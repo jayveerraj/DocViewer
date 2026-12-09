@@ -1,10 +1,24 @@
 package com.jayveerraj.docviewer
 
-/** One page of generated HTML: the whole text document, one sheet, or all slides. */
-class DocPage(val name: String, val html: String)
+/** One page of generated HTML: the whole text document, one sheet, or all slides. [build] makes the HTML. */
+class DocPage(val name: String, val build: () -> String)
 
 /** A document converted to HTML, with the zip paths of the pictures it shows (`https://doc.local/media/<n>`). */
 class DocContent(val kind: DocKind, val pages: List<DocPage>, val media: List<String>) {
+    private var cachedPage = -1
+    private var cachedHtml: String? = null
+
+    /** The HTML of page [index]. Pages are built when first shown, and only the last one is kept, to save memory. */
+    @Synchronized
+    fun html(index: Int): String {
+        cachedHtml?.let { if (index == cachedPage) return it }
+        cachedHtml = null
+        val html = pages[index].build()
+        cachedPage = index
+        cachedHtml = html
+        return html
+    }
+
     companion object {
         const val HOST = "doc.local"
         const val VIEWER_CSS_PATH = "~viewer.css"
@@ -30,6 +44,9 @@ td p{margin:0}
             val size = Html.number(fontSizePt, 6f, 30f) ?: "11"
             return page(DOCUMENT_CSS + "body{font-size:${size}pt}", "width=device-width, initial-scale=1", body)
         }
+
+        /** Wraps one sheet in a page. Sheets keep their own colours; only the space around them follows the theme. */
+        fun sheetPage(css: String, body: String): String = page(css, "width=device-width, initial-scale=1", body)
 
         private fun page(css: String, viewport: String, body: String): String =
             "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"$viewport\">" +

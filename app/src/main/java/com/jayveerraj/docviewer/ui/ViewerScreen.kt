@@ -28,7 +28,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -54,6 +56,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.jayveerraj.docviewer.DocKind
 import com.jayveerraj.docviewer.OpenDoc
 import com.jayveerraj.docviewer.R
 import com.jayveerraj.docviewer.ReaderSettings
@@ -71,7 +74,7 @@ fun ViewerScreen(
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    val location = remember { DocLocation(document.startPage, document.startFraction) }
+    var location by remember { mutableStateOf(DocLocation(document.startPage, document.startFraction)) }
     var percent by remember { mutableIntStateOf((document.startFraction * 100).roundToInt()) }
     var barsVisible by remember { mutableStateOf(true) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -125,24 +128,51 @@ fun ViewerScreen(
             )
         }
 
-        AnimatedVisibility(
-            visible = barsVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = insets.calculateBottomPadding() + 16.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.85f),
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        if (kind == DocKind.Spreadsheet) {
+            // The sheet tabs also show which sheet is open.
+            AnimatedVisibility(
+                visible = barsVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                Text(
-                    stringResource(R.string.percent, percent),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)) {
+                    ScrollableTabRow(
+                        selectedTabIndex = location.page,
+                        edgePadding = 8.dp,
+                        containerColor = Color.Transparent,
+                        modifier = Modifier.padding(bottom = insets.calculateBottomPadding()),
+                    ) {
+                        document.content.pages.forEachIndexed { index, page ->
+                            Tab(
+                                selected = index == location.page,
+                                onClick = { if (index != location.page) location = DocLocation(index, 0f) },
+                                text = { Text(page.name.ifBlank { stringResource(R.string.sheet_n, index + 1) }, maxLines = 1) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            AnimatedVisibility(
+                visible = barsVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = insets.calculateBottomPadding() + 16.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                ) {
+                    Text(
+                        stringResource(R.string.percent, percent),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
     }

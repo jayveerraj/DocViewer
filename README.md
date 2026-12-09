@@ -5,16 +5,17 @@ A simple office document viewer for Android. It only shows documents; it never e
 ## Features
 
 - Opens documents from the phone with the **Open document** button, or from other apps with **Open with** or **Share**
-- The document scrolls from top to bottom, with pinch zoom
+- Documents scroll from top to bottom, with pinch zoom; spreadsheets show one sheet at a time, with sheet tabs at the bottom
 - Tap the page to hide the bars and read full screen
-- The position is shown at the bottom as a percentage
-- Text size (A− / A+) and Light, Sepia and Dark themes, remembered between sessions
+- The position is shown at the bottom: a percentage for documents, the sheet tabs for spreadsheets
+- Text size (A− / A+) and Light, Sepia and Dark themes, remembered between sessions. Spreadsheets keep their own colours; only the background around them follows the theme
 - Links to headings and bookmarks inside the document work; links to websites do nothing
-- Recent files with their type and position, each reopening where you left off
+- Recent files with their type and position (or sheet), each reopening where you left off
 
 ## Supported formats
 
 - **DOCX** (Word) and **ODT** (OpenDocument text): paragraphs and headings; bold, italic, underline, strikethrough, text size, colour, highlight and alignment; bulleted and numbered lists; tables with merged cells; pictures (PNG, JPEG, GIF, WebP, BMP and SVG); page breaks shown as a thin line
+- **XLSX** (Excel) and **ODS** (OpenDocument spreadsheet): one sheet at a time, with a header row of column letters and a column of row numbers that stay in place while scrolling; merged cells; bold, italic, text colour, fill colour, alignment and column widths. Numbers, dates and percentages are shown with the file's number formats (built-in and simple custom ones), and formulas show their saved results; they are never calculated
 
 The format is detected from what is inside the file, not from its name.
 
@@ -33,12 +34,13 @@ No ads, no analytics, no tracking and no logging.
 
 ## Limitations
 
-- Spreadsheets (XLSX, ODS) and presentations (PPTX, ODP) aren't supported yet.
+- Presentations (PPTX, ODP) aren't supported yet.
 - Old binary Office files (.doc, .xls, .ppt) and password-protected files can't be opened.
 - Macros never run, and comments, tracked changes, headers, footers and footnotes aren't shown.
 - Charts, SmartArt, equations, shapes, embedded objects and EMF/WMF pictures are shown as a grey box with a label.
 - Layout is simplified: fonts, line spacing, indents, columns, text wrapping around pictures and page size aren't kept. Lists use simple bullets and numbers.
-- Very long documents are cut short, with a note at the end.
+- Very long documents are cut short, with a note at the end. Only the first 5,000 rows and 100 columns of a sheet are shown.
+- In spreadsheets, formulas are never recalculated: if a file was saved without results, those cells are empty. Charts, pictures, comments, conditional formatting, cell borders and indexed (legacy palette) colours aren't shown; hidden rows and columns are shown like the others; complex custom number formats fall back to the plain value. Hidden sheets aren't listed.
 - Files opened with **Open with** or **Share** only appear under Recent when the sending app allows lasting access. Files picked with **Open document** always do.
 
 ## Download / build

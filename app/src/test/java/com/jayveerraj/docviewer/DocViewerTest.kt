@@ -159,6 +159,173 @@ class OdtConverterTest {
     }
 }
 
+private const val SS = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\""
+
+class XlsxTest {
+    @Test
+    fun sharedStringsJoinRichTextRuns() {
+        val xml = """
+            <sst $SS count="3" uniqueCount="3">
+              <si><t>Plain</t></si>
+              <si><r><rPr><b/></rPr><t>Bold</t></r><r><t xml:space="preserve"> and plain</t></r><rPh sb="0" eb="1"><t>ignored</t></rPh></si>
+              <si><t>Line_x000D_</t></si>
+            </sst>
+        """
+        assertEquals(listOf("Plain", "Bold and plain", "Line\r"), Xlsx.sharedStrings(parser(xml)))
+    }
+
+    @Test
+    fun cellReferencesBecomeRowAndColumn() {
+        assertEquals(11 to 27, CellRef.parse("AB12"))
+        assertEquals(0 to 0, CellRef.parse("A1"))
+        assertNull(CellRef.parse("12"))
+        assertNull(CellRef.parse("A0"))
+        assertNull(CellRef.parse("A1B"))
+        assertEquals("A", CellRef.column(0))
+        assertEquals("AB", CellRef.column(27))
+        assertEquals("ZZ", CellRef.column(701))
+    }
+
+    @Test
+    fun worksheetCellsStylesAndMerges() {
+        val styles = XlsxStyles.parse(
+            parser(
+                """
+                <styleSheet $SS>
+                  <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>
+                  <fonts count="2"><font><sz val="11"/></font><font><b/><sz val="11"/><color rgb="FFFF0000"/></font></fonts>
+                  <fills count="3">
+                    <fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+                    <fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill>
+                  </fills>
+                  <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0"/><xf numFmtId="164" fontId="1" fillId="2"><alignment horizontal="center"/></xf></cellXfs>
+                </styleSheet>
+                """,
+            ),
+        )
+        val xml = """
+            <worksheet $SS>
+              <cols><col min="2" max="3" width="20" customWidth="1"/></cols>
+              <sheetData>
+                <row r="1"><c r="A1" t="s"><v>1</v></c><c r="C1" s="1"><v>45000</v></c></row>
+                <row r="3"><c r="A3" t="b"><v>1</v></c><c r="B3" t="inlineStr"><is><t>inline</t></is></c><c r="D3" t="str"><f>A1</f><v>cached</v></c></row>
+              </sheetData>
+              <mergeCells count="1"><mergeCell ref="A3:B4"/></mergeCells>
+            </worksheet>
+        """
+        val sheet = Xlsx.sheet(parser(xml), "S", listOf("Plain", "Bold and plain"), styles, date1904 = false)
+        assertEquals("Bold and plain", sheet[0, 0]?.text)
+        assertEquals(-1, sheet[0, 0]?.style)
+        val date = sheet[0, 2]!!
+        assertEquals("2023-03-15", date.text)
+        assertTrue(date.numeric)
+        assertEquals(mapOf("font-weight:bold;color:#FF0000;background-color:#FFFF00;text-align:center;" to 0), sheet.styleCss)
+        assertEquals(0, date.style)
+        val merged = sheet[2, 0]!!
+        assertEquals("TRUE", merged.text)
+        assertEquals(2, merged.rowSpan)
+        assertEquals(2, merged.colSpan)
+        assertEquals("inline", sheet[2, 1]?.text)
+        assertEquals("cached", sheet[2, 3]?.text)
+        assertEquals(4, sheet.rows)
+        assertEquals(4, sheet.columns)
+        assertEquals(145f, sheet.columnWidths[1])
+        assertNull(sheet.columnWidths[0])
+    }
+
+    @Test
+    fun themeColoursAreTinted() {
+        assertEquals("#808080", XlsxStyles.tint("#FFFFFF", -0.5))
+        assertEquals("#808080", XlsxStyles.tint("#000000", 0.5))
+        assertEquals("#4472C4", XlsxStyles.tint("#4472C4", 0.0))
+    }
+}
+
+class NumberFormatTest {
+    private fun format(value: Double, code: String, date1904: Boolean = false) = NumberFormat.format(value, code, date1904)
+
+    @Test
+    fun datesAndTimes() {
+        assertEquals("2023-03-15", format(45000.0, "yyyy-mm-dd"))
+        assertEquals("3/15/2023", format(45000.0, NumberFormat.code(14, emptyMap())))
+        assertEquals("15-Mar-23", format(45000.0, "d-mmm-yy"))
+        assertEquals("Wednesday", format(45000.0, "dddd"))
+        assertEquals("12:00 PM", format(45000.5, "h:mm AM/PM"))
+        assertEquals("36:00", format(1.5, "[h]:mm"))
+        assertEquals("1900-01-01", format(1.0, "yyyy-mm-dd"))
+        assertEquals("1900-02-29", format(60.0, "yyyy-mm-dd"))
+        assertEquals("1900-03-01", format(61.0, "yyyy-mm-dd"))
+        assertEquals("1904-01-01", format(0.0, "yyyy-mm-dd", date1904 = true))
+        assertEquals("-1", format(-1.0, "yyyy-mm-dd"))
+    }
+
+    @Test
+    fun numbers() {
+        assertEquals("1,234,567.89", format(1234567.891, "#,##0.00"))
+        assertEquals("2.68", format(2.675, "0.00"))
+        assertEquals("26%", format(0.256, "0%"))
+        assertEquals("25.6%", format(0.256, "0.0%"))
+        assertEquals("($1,234)", format(-1234.0, "\$#,##0;(\$#,##0)"))
+        assertEquals("-1.50", format(-1.5, "[Red]0.00"))
+        assertEquals("2.00 kg", format(2.0, "0.00 \"kg\""))
+        assertEquals("1.23E+04", format(12345.0, "0.00E+00"))
+        assertEquals("0.3", format(0.1 + 0.2, "General"))
+        assertEquals("1234", format(1234.0, "General"))
+        assertEquals("12", format(12.0, "@"))
+    }
+}
+
+class OdsConverterTest {
+    @Test
+    fun repeatsAreExpandedOnlyUpToTheLimits() {
+        val xml = """
+            <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+              <office:automatic-styles>
+                <style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#00ff00"/></style:style>
+                <style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="2.54cm"/></style:style>
+              </office:automatic-styles>
+              <office:body><office:spreadsheet>
+                <table:table table:name="First">
+                  <table:table-column table:style-name="co1" table:number-columns-repeated="2"/><table:table-column table:number-columns-repeated="1022"/>
+                  <table:table-row table:number-rows-repeated="2">
+                    <table:table-cell office:value-type="float" office:value="1"><text:p>1.0</text:p></table:table-cell>
+                    <table:table-cell table:number-columns-repeated="2"><text:p>x</text:p></table:table-cell>
+                    <table:table-cell table:number-columns-repeated="1020"/>
+                  </table:table-row>
+                  <table:table-row>
+                    <table:table-cell table:style-name="ce1" table:number-columns-spanned="2"><text:p>Merged</text:p><text:p>two</text:p></table:table-cell>
+                    <table:covered-table-cell/>
+                  </table:table-row>
+                  <table:table-row table:number-rows-repeated="1048573"><table:table-cell table:number-columns-repeated="1024"/></table:table-row>
+                </table:table>
+                <table:table table:name="Big">
+                  <table:table-row table:number-rows-repeated="6000"><table:table-cell><text:p>y</text:p></table:table-cell></table:table-row>
+                </table:table>
+              </office:spreadsheet></office:body>
+            </office:document-content>
+        """
+        val (first, big) = OdsConverter(OdfStyles()).sheets(parser(xml))
+        assertEquals("First", first.name)
+        assertEquals(3, first.rows)
+        assertEquals(3, first.columns)
+        assertFalse(first.moreRows)
+        assertFalse(first.moreColumns)
+        assertEquals("1.0", first[1, 0]?.text)
+        assertTrue(first[1, 0]!!.numeric)
+        assertEquals("x", first[1, 2]?.text)
+        val merged = first[2, 0]!!
+        assertEquals("Merged\ntwo", merged.text)
+        assertEquals(2, merged.colSpan)
+        assertEquals(mapOf("background-color:#00FF00;" to 0), first.styleCss)
+        assertEquals(96f, first.columnWidths[0]!!, 0.01f)
+        assertEquals("Big", big.name)
+        assertEquals(SheetData.MAX_ROWS, big.rows)
+        assertTrue(big.moreRows)
+    }
+}
+
 class HtmlTest {
     @Test
     fun textIsEscaped() {

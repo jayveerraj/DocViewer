@@ -12,6 +12,7 @@ class OdfStyle(
     val breakAfter: Boolean?,
     val background: String?,
     val listStyle: String?,
+    val columnWidth: Float? = null,
 )
 
 /** The styles of an OpenDocument file: the common ones from `styles.xml` and the automatic ones from `content.xml`. */
@@ -76,6 +77,7 @@ class OdfStyles {
             var breakBefore: Boolean? = null
             var breakAfter: Boolean? = null
             var background: String? = null
+            var columnWidth: Float? = null
             p.forEachChild { name ->
                 when (name) {
                     "text-properties" -> run = textProps(this)
@@ -83,13 +85,14 @@ class OdfStyles {
                         align = align(attr("text-align"))
                         breakBefore = attr("break-before")?.let { it == "page" }
                         breakAfter = attr("break-after")?.let { it == "page" }
-                        background = Html.color(attr("background-color"))
+                        Html.color(attr("background-color"))?.let { background = it }
                     }
                     "table-cell-properties", "graphic-properties", "drawing-page-properties" ->
-                        background = Html.color(attr("background-color") ?: attr("fill-color"))
+                        Html.color(attr("background-color") ?: attr("fill-color"))?.let { background = it }
+                    "table-column-properties" -> columnWidth = lengthPx(attr("column-width"))
                 }
             }
-            return OdfStyle(parent, run, align, outline, breakBefore, breakAfter, background, listStyle)
+            return OdfStyle(parent, run, align, outline, breakBefore, breakAfter, background, listStyle, columnWidth)
         }
 
         fun textProps(p: XmlPullParser): RunStyle {

@@ -12,7 +12,7 @@ enum class DocFormat(val kind: DocKind, val mimeType: String) {
 
     companion object {
         /** The formats the app can show so far. */
-        val SUPPORTED = listOf(Docx, Odt)
+        val SUPPORTED = listOf(Docx, Xlsx, Odt, Ods)
 
         /** The MIME types offered in the file picker; the same list is in the manifest's intent filters. */
         val MIME_TYPES = SUPPORTED.map { it.mimeType }.toTypedArray()

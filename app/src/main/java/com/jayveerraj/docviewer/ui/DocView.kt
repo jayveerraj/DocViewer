@@ -169,7 +169,8 @@ class DocView(context: Context, private val file: DocFile, private val content: 
         return try {
             when {
                 path == DocContent.VIEWER_CSS_PATH -> text("text/css", css.orEmpty())
-                path.startsWith(PAGE_PATH) -> content.pages.getOrNull(path.removePrefix(PAGE_PATH).toInt())?.let { text("text/html", it.html) }
+                path.startsWith(PAGE_PATH) -> path.removePrefix(PAGE_PATH).toInt().takeIf { it in content.pages.indices }
+                    ?.let { text("text/html", content.html(it)) }
                 path.startsWith(MEDIA_PATH) -> {
                     val media = content.media.getOrNull(path.removePrefix(MEDIA_PATH).toInt()) ?: return null
                     val type = MediaList.mimeType(media) ?: return null

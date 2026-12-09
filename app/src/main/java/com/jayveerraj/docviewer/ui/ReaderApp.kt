@@ -165,7 +165,11 @@ private fun HomeScreen(
                             headlineContent = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 Text(
-                                    stringResource(R.string.recent_position, kind, (file.fraction * 100).roundToInt()),
+                                    if (file.kind == DocKind.Spreadsheet) {
+                                        stringResource(R.string.recent_sheet, kind, file.sheet + 1)
+                                    } else {
+                                        stringResource(R.string.recent_position, kind, (file.fraction * 100).roundToInt())
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
