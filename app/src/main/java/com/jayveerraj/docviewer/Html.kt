@@ -268,7 +268,7 @@ class TableBuilder {
     val rows = ArrayList<MutableList<Cell>>()
 
     fun newRow() {
-        rows += ArrayList()
+        rows.add(ArrayList())
     }
 
     /** Adds a cell to the current row. [continues] marks a cell covered by the merged cell above it (Word's vMerge). */

@@ -316,7 +316,7 @@ class OdtConverter(private val styles: OdfStyles, private val media: MediaList) 
                     table.newRow()
                     forEachChild { if (odfTag == "table:table-cell") cell(this, table, out) }
                     val row = table.rows.last()
-                    repeat(times - 1) { table.rows += ArrayList(row) }
+                    repeat(times - 1) { table.rows.add(ArrayList(row)) }
                 }
             }
         }
