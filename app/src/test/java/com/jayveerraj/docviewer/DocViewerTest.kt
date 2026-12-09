@@ -549,3 +549,23 @@ class RecentFilesTest {
         assertTrue(withNew.none { it.uri == "content://a/${RecentFiles.MAX}" })
     }
 }
+
+class ViewerCssTest {
+    @Test
+    fun paperTintsDocumentsButNotSheetsOrSlides() {
+        val paper = ReaderSettings(theme = ReaderTheme.Paper)
+        val document = viewerCss(paper, DocKind.Document, 56, 48)
+        assertTrue("#F6F1E7" in document)
+        assertTrue("#2E2A24" in document)
+        assertTrue("filter:" in document)
+        assertFalse("filter:" in viewerCss(ReaderSettings(), DocKind.Document, 56, 48))
+
+        for (kind in listOf(DocKind.Spreadsheet, DocKind.Presentation)) {
+            val css = viewerCss(paper, kind, 56, 48)
+            assertTrue("#F6F1E7" in css)
+            assertFalse("color: inherit" in css)
+            assertFalse("#2E2A24" in css)
+            assertFalse("filter:" in css)
+        }
+    }
+}

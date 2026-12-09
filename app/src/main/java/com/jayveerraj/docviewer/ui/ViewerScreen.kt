@@ -276,6 +276,7 @@ private fun SettingsMenu(
                         stringResource(
                             when (theme) {
                                 ReaderTheme.Light -> R.string.theme_light
+                                ReaderTheme.Paper -> R.string.theme_paper
                                 ReaderTheme.Sepia -> R.string.theme_sepia
                                 ReaderTheme.Dark -> R.string.theme_dark
                             },

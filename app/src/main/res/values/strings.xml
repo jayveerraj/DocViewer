@@ -24,6 +24,7 @@
     <string name="larger_text">Larger text</string>
     <string name="theme">Theme</string>
     <string name="theme_light">Light</string>
+    <string name="theme_paper">Paper</string>
     <string name="theme_sepia">Sepia</string>
     <string name="theme_dark">Dark</string>
     <string name="error_old_or_protected">This file is an old Office format or password protected and can\'t be opened.</string>

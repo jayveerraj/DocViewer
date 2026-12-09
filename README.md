@@ -8,7 +8,7 @@ A simple office document viewer for Android. It only shows documents; it never e
 - Documents scroll from top to bottom, with pinch zoom; spreadsheets show one sheet at a time, with sheet tabs at the bottom; presentations show all slides one below the other, each as wide as the screen
 - Tap the page to hide the bars and read full screen
 - The position is shown at the bottom: a percentage for documents, the sheet tabs for spreadsheets, and "Slide n / total" for presentations (tap it, or use **Go to slide** in the menu, to jump to a slide)
-- Text size (A− / A+) and Light, Sepia and Dark themes, remembered between sessions. Spreadsheets and slides keep their own colours; only the background around them follows the theme
+- Text size (A− / A+) and Light, Paper, Sepia and Dark themes, remembered between sessions. Paper is a warm off-white, low-glare page. Spreadsheets and slides keep their own colours; only the background around them follows the theme
 - Links to headings and bookmarks inside the document work; links to websites do nothing
 - Recent files with their type and position (or sheet), each reopening where you left off
 
