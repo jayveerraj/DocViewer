@@ -14,7 +14,7 @@ class OdpConverter(
     private val height: Float,
     private val masters: Map<String, String?>,
 ) {
-    private val text = OdtConverter(styles, media, slides = true)
+    private val odt = OdtConverter(styles, media, slides = true)
 
     /** The number of slides written so far. */
     var slides = 0
@@ -81,7 +81,7 @@ class OdpConverter(
         var alt: String? = null
         p.forEachChild {
             when (odfTag) {
-                "draw:text-box" -> text.textBlocks(this, content, base)
+                "draw:text-box" -> odt.textBlocks(this, content, base)
                 "draw:image" -> {
                     hasImage = true
                     if (picture == null) picture = media.add(attr("href")?.let { DocPaths.resolve(CONTENT, it)?.path })
@@ -89,7 +89,7 @@ class OdpConverter(
                 "draw:object", "draw:object-ole" -> isObject = true
                 "table:table" -> {
                     isTable = true
-                    text.textBlock(this, content, base)
+                    odt.textBlock(this, content, base)
                 }
                 "svg:title", "svg:desc" -> if (alt == null) alt = textContent()
             }
@@ -111,7 +111,7 @@ class OdpConverter(
         val content = out.child()
         var geometry = if (tag == "draw:rect") "rectangle" else null
         p.forEachChild {
-            if (odfTag == "draw:enhanced-geometry") geometry = attr("type") else text.textBlock(this, content, base)
+            if (odfTag == "draw:enhanced-geometry") geometry = attr("type") else odt.textBlock(this, content, base)
         }
         content.closeLists()
         val boxFill = fill.takeIf { geometry == "rectangle" || geometry == "round-rectangle" }
