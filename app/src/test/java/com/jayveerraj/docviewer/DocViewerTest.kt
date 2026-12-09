@@ -69,7 +69,7 @@ class DocxConverterTest {
         """
         assertEquals(
             "<h2>Intro</h2><h1>Top</h1>" +
-                "<p style=\"text-align:center\"><span style=\"font-weight:bold;font-style:italic;font-size:14pt;color:#FF0000;\">Bold </span>" +
+                "<p style=\"text-align:center;\"><span style=\"font-weight:bold;font-style:italic;font-size:14pt;color:#FF0000;\">Bold </span>" +
                 "<span style=\"text-decoration:underline;background-color:#FFFF00;\">a &lt;b&gt;</span>" +
                 "<span style=\"font-weight:normal;\">x</span></p>" +
                 "<p><br></p>" +
@@ -151,7 +151,7 @@ class OdtConverterTest {
             </office:document-content>
         """
         assertEquals(
-            "<h2>Title</h2><p style=\"text-align:right\">Hi <span style=\"font-weight:bold;color:#0000FF;\">there</span>\u00A0\u00A0!</p>" +
+            "<h2>Title</h2><p style=\"text-align:right;\">Hi <span style=\"font-weight:bold;color:#0000FF;\">there</span>\u00A0\u00A0!</p>" +
                 "<ol style=\"list-style-type:lower-roman\"><li><p>One</p></li></ol>" +
                 "<div class=\"tw\"><table><tr><td colspan=\"2\"><p>A</p></td></tr></table></div>",
             OdtConverter(OdfStyles(), MediaList { true }).convert(parser(xml)),
