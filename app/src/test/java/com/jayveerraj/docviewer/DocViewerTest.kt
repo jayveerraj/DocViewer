@@ -338,7 +338,8 @@ class SlidesTest {
             "left:-5%;top:33.33%;width:100%;height:12.5%;transform:rotate(90deg);",
             SlideRect(-609_600f, 2_286_000f, 12_192_000f, 857_250f, rotation = 90f).css(slide.first, slide.second),
         )
-        assertEquals(90f, Pptx.xfrm(parser("""<a:xfrm xmlns:a="a" rot="5400000"><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm>"""))!!.rotation)
+        val xfrm = parser("""<a:xfrm xmlns:a="a" rot="5400000"><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm>""").apply { toRoot() }
+        assertEquals(90f, Pptx.xfrm(xfrm)!!.rotation)
     }
 
     @Test
