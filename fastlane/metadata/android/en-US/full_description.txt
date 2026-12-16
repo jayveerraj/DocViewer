@@ -1,0 +1,33 @@
+A simple office document viewer for Android. It only shows documents; it never edits them.
+
+<b>Features</b>
+<ul>
+<li>Opens documents from the phone with the <b>Open document</b> button, or from other apps with <b>Open with</b> or <b>Share</b></li>
+<li>Documents scroll from top to bottom, with pinch zoom; spreadsheets show one sheet at a time, with sheet tabs at the bottom; presentations show all slides one below the other, each as wide as the screen</li>
+<li>Tap the page to hide the bars and read full screen</li>
+<li>The position is shown at the bottom: a percentage for documents, the sheet tabs for spreadsheets, and "Slide n / total" for presentations (tap it, or use <b>Go to slide</b> in the menu, to jump to a slide)</li>
+<li>Text size (A− / A+) and Light, Paper, Sepia and Dark themes, remembered between sessions. Paper is a warm off-white, low-glare page. Spreadsheets and slides keep their own colours; only the background around them follows the theme</li>
+<li>Links to headings and bookmarks inside the document work; links to websites do nothing</li>
+<li>Recent files with their type and position (or sheet), each reopening where you left off</li>
+</ul>
+
+<b>Supported formats</b>
+<ul>
+<li><b>DOCX</b> (Word) and <b>ODT</b> (OpenDocument text): paragraphs and headings; bold, italic, underline, strikethrough, text size, colour, highlight and alignment; bulleted and numbered lists; tables with merged cells; pictures (PNG, JPEG, GIF, WebP, BMP and SVG); page breaks shown as a thin line</li>
+<li><b>XLSX</b> (Excel) and <b>ODS</b> (OpenDocument spreadsheet): one sheet at a time, with a header row of column letters and a column of row numbers that stay in place while scrolling; merged cells; bold, italic, text colour, fill colour, alignment and column widths. Numbers, dates and percentages are shown with the file's number formats (built-in and simple custom ones), and formulas show their saved results; they are never calculated</li>
+<li><b>PPTX</b> (PowerPoint) and <b>ODP</b> (OpenDocument presentation): text boxes and pictures in their places on each slide, with the same text formatting as documents, bullets and numbering; tables; solid slide backgrounds; a slide number above each slide</li>
+</ul>
+The format is detected from what is inside the file, not from its name.
+
+<b>Privacy</b>
+No ads, no analytics, no tracking and no logging.
+<ul>
+<li>The app has <b>no internet permission</b>, so it can't send anything anywhere. The build removes that permission even if a library asks for it.</li>
+<li>Each document is converted to a single page in the app and shown in Android's built-in WebView with JavaScript, file access and Safe Browsing turned off. The page and its pictures are served from inside the document; any other address gets an empty answer. WebView usage statistics are turned off too.</li>
+<li>No third-party office library is used. Documents are read with Java's built-in zip support and Android's XML pull parser, with limits against damaged or malicious files. All text from the document is escaped, and only checked colours and sizes are used for styling.</li>
+<li>The app only reads the documents you open. It doesn't ask for storage permission.</li>
+<li>The recent files list, positions and settings are stored only in the app's own storage. Remove a file with ✕, or use <b>Clear recent files</b>. Removing a file also gives up the app's access to it.</li>
+<li>Android backup and device-to-device transfer are turned off.</li>
+<li>If a document can't be read directly, the app makes a temporary private copy, deleted when the document is closed (or the next time the app starts).</li>
+<li>Only content:// links are accepted from other apps, never direct file paths.</li>
+</ul>
