@@ -4,6 +4,7 @@
     <string name="empty_title">No document open</string>
     <string name="empty_text">Open a document from your phone, or use \"Open with\" in your file manager.</string>
     <string name="recent">Recent</string>
+    <string name="continue_reading">Continue reading</string>
     <string name="kind_document">Document</string>
     <string name="kind_spreadsheet">Spreadsheet</string>
     <string name="kind_presentation">Presentation</string>
